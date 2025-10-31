@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Space Shooter - Kosmik Jang</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #0a0a1f 0%, #1a0a2e 50%, #16213e 100%);
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Yulduzlar animatsiyasi uchun fon */
+        .stars {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 3s infinite;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+
+        /* O'yin konteyner */
+        #gameContainer {
+            position: relative;
+            text-align: center;
+            z-index: 10;
+        }
+
+        /* Canvas uslubi */
+        #gameCanvas {
+            border: 3px solid #00ffff;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.5),
+                        inset 0 0 30px rgba(0, 255, 255, 0.1);
+            background: rgba(10, 10, 31, 0.8);
+            display: block;
+            margin: 0 auto;
+        }
+
+        /* UI Panel */
+        #uiPanel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid #ff00ff;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            box-shadow: 0 0 20px rgba(255, 0, 255, 0.5);
+        }
+
+        .ui-item {
+            color: #00ffff;
+            font-size: 18px;
+            font-weight: bold;
+            text-shadow: 0 0 10px #00ffff;
+        }
+
+        .lives {
+            color: #ff0066;
+        }
+
+        /* Menu ekranlari */
+        .menu {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 40px;
+            border: 3px solid #00ffff;
+            border-radius: 15px;
+            box-shadow: 0 0 40px rgba(0, 255, 255, 0.7);
+            text-align: center;
+            z-index: 100;
+        }
+
+        .menu h1 {
+            color: #00ffff;
+            font-size: 48px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px #00ffff;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .menu p {
+            color: #ff00ff;
+            font-size: 18px;
+            margin: 15px 0;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #ff00ff, #00ffff);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 24px;
+            font-weight: bold;
+            border-radius: 10px;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s;
+            box-shadow: 0 0 20px rgba(255, 0, 255, 0.5);
+        }
+
+        .btn:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.8);
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        /* Responsive dizayn */
+        @media (max-width: 768px) {
+            #gameCanvas {
+                width: 90vw !important;
+                height: auto !important;
+            }
+
+            .menu h1 {
+                font-size: 32px;
+            }
+
+            .btn {
+                padding: 12px 30px;
+                font-size: 18px;
+            }
+
+            #uiPanel {
+                padding: 10px;
+            }
+
+            .ui-item {
+                font-size: 14px;
+            }
+        }
+
+        /* Controls ma'lumoti */
+        .controls {
+            color: #00ffff;
+            font-size: 14px;
+            margin-top: 10px;
+            text-shadow: 0 0 5px #00ffff;
+        }
+    </style>
+</head>
+<body>
+    <!-- Yulduzlar uchun container -->
+    <div class="stars" id="starsContainer"></div>
+
+    <!-- O'yin konteyner -->
+    <div id="gameContainer">
+        <!-- UI Panel -->
+        <div id="uiPanel">
+            <div class="ui-item">Ball: <span id="score">0</span></div>
+            <div class="ui-item">Rekord: <span id="highScore">0</span></div>
+            <div class="ui-item lives">Hayotlar: <span id="lives">❤️❤️❤️</span></div>
+        </div>
+
+        <!-- Canvas -->
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+
+        <!-- Boshlanish menyu -->
+        <div id="startMenu" class="menu">
+            <h1>🚀 SPACE SHOOTER</h1>
+            <p>Kosmik Jang O'yini</p>
+            <p>← → : Harakat | Space : O'q otish</p>
+            <button class="btn" onclick="startGame()">O'yinni Boshlash</button>
+            <p style="font-size: 14px; margin-top: 20px;">Har 30 soniyada BOSS paydo bo'ladi!</p>
+        </div>
+
+        <!-- Game Over menyu -->
+        <div id="gameOverMenu" class="menu hidden">
+            <h1>💀 GAME OVER</h1>
+            <p>Sizning ballingiz: <span id="finalScore">0</span></p>
+            <p>Eng yuqori ball: <span id="finalHighScore">0</span></p>
+            <button class="btn" onclick="restartGame()">Qayta O'ynash</button>
+        </div>
+
+        <!-- Controls ma'lumoti -->
+        <div class="controls">
+            💡 Klaviatura: ← → (harakat), Space (o'q) | Mobil: Touch & Hold
+        </div>
+    </div>
+
+    <script>
+        // Canvas va context
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // O'yin o'zgaruvchilari
+        let gameRunning = false;
+        let score = 0;
+        let lives = 3;
+        let highScore = localStorage.getItem('highScore') || 0;
+        let gameTime = 0;
+        let lastBossTime = 0;
+
+        // O'yinchi
+        const player = {
+            x: canvas.width / 2 - 25,
+            y: canvas.height - 80,
+            width: 50,
+            height: 50,
+            speed: 5,
+            color: '#00ffff'
+        };
+
+        // O'qlar
+        let bullets = [];
+        const bulletSpeed = 7;
+        const bulletCooldown = 250; // milliseconds
+        let lastBulletTime = 0;
+
+        // Dushmanlar
+        let enemies = [];
+        const enemySpeed = 2;
+        let enemySpawnRate = 1000; // milliseconds
+        let lastEnemySpawn = 0;
+        let difficulty = 1;
+
+        // Portlashlar
+        let explosions = [];
+
+        // Klaviatura boshqaruvi
+        const keys = {};
+
+        // Yulduzlar yaratish
+        function createStars() {
+            const starsContainer = document.getElementById('starsContainer');
+            for (let i = 0; i < 100; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                star.style.width = Math.random() * 3 + 'px';
+                star.style.height = star.style.width;
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.animationDelay = Math.random() * 3 + 's';
+                starsContainer.appendChild(star);
+            }
+        }
+
+        // O'yinni boshlash
+        function startGame() {
+            document.getElementById('startMenu').classList.add('hidden');
+            gameRunning = true;
+            score = 0;
+            lives = 3;
+            gameTime = 0;
+            lastBossTime = 0;
+            difficulty = 1;
+            bullets = [];
+            enemies = [];
+            explosions = [];
+            player.x = canvas.width / 2 - 25;
+            updateUI();
+            gameLoop();
+        }
+
+        // O'yinni qayta boshlash
+        function restartGame() {
+            document.getElementById('gameOverMenu').classList.add('hidden');
+            startGame();
+        }
+
+        // UI yangilash
+        function updateUI() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('highScore').textContent = highScore;
+            const hearts = '❤️'.repeat(lives);
+            document.getElementById('lives').textContent = hearts || '💀';
+        }
+
+        // O'yinchi chizish
+        function drawPlayer() {
+            ctx.save();
+            ctx.translate(player.x + player.width / 2, player.y + player.height / 2);
+            
+            // Kema tanasi (uchburchak)
+            ctx.fillStyle = player.color;
+            ctx.beginPath();
+            ctx.moveTo(0, -player.height / 2);
+            ctx.lineTo(-player.width / 2, player.height / 2);
+            ctx.lineTo(player.width / 2, player.height / 2);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Neon ta'sir
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = player.color;
+            ctx.stroke();
+            
+            // Qanotlar
+            ctx.fillStyle = '#ff00ff';
+            ctx.fillRect(-player.width / 2 - 5, player.height / 4, 5, 10);
+            ctx.fillRect(player.width / 2, player.height / 4, 5, 10);
+            
+            ctx.restore();
+        }
+
+        // O'q chizish
+        function drawBullet(bullet) {
+            ctx.fillStyle = '#ffff00';
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = '#ffff00';
+            ctx.fillRect(bullet.x, bullet.y, bullet.width, bullet.height);
+        }
+
+        // Dushman chizish
+        function drawEnemy(enemy) {
+            ctx.save();
+            ctx.translate(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2);
+            
+            if (enemy.isBoss) {
+                // Boss - katta va qo'rqinchli
+                ctx.fillStyle = '#ff0000';
+                ctx.shadowBlur = 30;
+                ctx.shadowColor = '#ff0000';
+                
+                // Tanasi
+                ctx.fillRect(-enemy.width / 2, -enemy.height / 2, enemy.width, enemy.height);
+                
+                // Ko'zlar
+                ctx.fillStyle = '#ffff00';
+                ctx.fillRect(-15, -10, 10, 10);
+                ctx.fillRect(5, -10, 10, 10);
+            } else {
+                // Oddiy dushman
+                ctx.fillStyle = enemy.color;
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = enemy.color;
+                
+                // Teskari uchburchak
+                ctx.beginPath();
+                ctx.moveTo(0, enemy.height / 2);
+                ctx.lineTo(-enemy.width / 2, -enemy.height / 2);
+                ctx.lineTo(enemy.width / 2, -enemy.height / 2);
+                ctx.closePath();
+                ctx.fill();
+            }
+            
+            ctx.restore();
+        }
+
+        // Portlash animatsiyasi
+        function drawExplosion(explosion) {
+            const progress = (Date.now() - explosion.startTime) / explosion.duration;
+            const radius = explosion.maxRadius * progress;
+            const alpha = 1 - progress;
+            
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            
+            // Portlash doirasi
+            const gradient = ctx.createRadialGradient(
+                explosion.x, explosion.y, 0,
+                explosion.x, explosion.y, radius
+            );
+            gradient.addColorStop(0, '#ffff00');
+            gradient.addColorStop(0.5, '#ff6600');
+            gradient.addColorStop(1, '#ff0000');
+            
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(explosion.x, explosion.y, radius, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.restore();
+        }
+
+        // O'q otish
+        function shoot() {
+            const now = Date.now();
+            if (now - lastBulletTime > bulletCooldown) {
+                bullets.push({
+                    x: player.x + player.width / 2 - 2,
+                    y: player.y,
+                    width: 4,
+                    height: 15
+                });
+                lastBulletTime = now;
+                playShootSound();
+            }
+        }
+
+        // Dushman yaratish
+        function spawnEnemy(isBoss = false) {
+            if (isBoss) {
+                enemies.push({
+                    x: Math.random() * (canvas.width - 100),
+                    y: -100,
+                    width: 100,
+                    height: 80,
+                    speed: 1,
+                    color: '#ff0000',
+                    isBoss: true,
+                    health: 10
+                });
+            } else {
+                enemies.push({
+                    x: Math.random() * (canvas.width - 40),
+                    y: -40,
+                    width: 40,
+                    height: 40,
+                    speed: enemySpeed * difficulty,
+                    color: Math.random() > 0.5 ? '#ff00ff' : '#ff0066',
+                    isBoss: false,
+                    health: 1
+                });
+            }
+        }
+
+        // Portlash yaratish
+        function createExplosion(x, y, isBoss = false) {
+            explosions.push({
+                x: x,
+                y: y,
+                startTime: Date.now(),
+                duration: 500,
+                maxRadius: isBoss ? 60 : 30
+            });
+            playExplosionSound();
+        }
+
+        // To'qnashuv tekshirish
+        function checkCollision(rect1, rect2) {
+            return rect1.x < rect2.x + rect2.width &&
+                   rect1.x + rect1.width > rect2.x &&
+                   rect1.y < rect2.y + rect2.height &&
+                   rect1.y + rect1.height > rect2.y;
+        }
+
+        // Ovoz effektlari (Web Audio API)
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playShootSound() {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.frequency.value = 800;
+            oscillator.type = 'square';
+            
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.1);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.1);
+        }
+
+        function playExplosionSound() {
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.frequency.setValueAtTime(200, audioContext.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(50, audioContext.currentTime + 0.3);
+            oscillator.type = 'sawtooth';
+            
+            gainNode.gain.setValueAtTime(0.5, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.3);
+        }
+
+        // O'yin tugashi
+        function gameOver() {
+            gameRunning = false;
+            
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('highScore', highScore);
+            }
+            
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('finalHighScore').textContent = highScore;
+            document.getElementById('gameOverMenu').classList.remove('hidden');
+        }
+
+        // Asosiy o'yin sikli
+        function gameLoop(timestamp) {
+            if (!gameRunning) return;
+            
+            const deltaTime = timestamp - (gameLoop.lastTime || 0);
+            gameLoop.lastTime = timestamp;
+            gameTime += deltaTime;
+            
+            // Canvasni tozalash
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // O'yinchini harakatlantirish
+            if (keys['ArrowLeft'] && player.x > 0) {
+                player.x -= player.speed;
+            }
+            if (keys['ArrowRight'] && player.x < canvas.width - player.width) {
+                player.x += player.speed;
+            }
+            if (keys[' ']) {
+                shoot();
+            }
+            
+            // O'qlarni yangilash
+            bullets = bullets.filter(bullet => {
+                bullet.y -= bulletSpeed;
+                return bullet.y > -bullet.height;
+            });
+            
+            // Dushmanlar yaratish
+            const now = Date.now();
+            if (now - lastEnemySpawn > enemySpawnRate) {
+                spawnEnemy();
+                lastEnemySpawn = now;
+                
+                // Qiyinlikni oshirish
+                if (enemySpawnRate > 300) {
+                    enemySpawnRate -= 10;
+                }
+                difficulty = 1 + gameTime / 60000;
+            }
+            
+            // Boss yaratish (har 30 soniyada)
+            if (gameTime - lastBossTime > 30000) {
+                spawnEnemy(true);
+                lastBossTime = gameTime;
+            }
+            
+            // Dushmanlarni yangilash
+            enemies = enemies.filter(enemy => {
+                enemy.y += enemy.speed;
+                
+                // O'yinchiga to'qnashuvni tekshirish
+                if (checkCollision(player, enemy)) {
+                    lives--;
+                    updateUI();
+                    createExplosion(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2, enemy.isBoss);
+                    
+                    if (lives <= 0) {
+                        gameOver();
+                    }
+                    return false;
+                }
+                
+                return enemy.y < canvas.height;
+            });
+            
+            // O'q va dushman to'qnashuvi
+            bullets.forEach((bullet, bIndex) => {
+                enemies.forEach((enemy, eIndex) => {
+                    if (checkCollision(bullet, enemy)) {
+                        enemy.health--;
+                        bullets.splice(bIndex, 1);
+                        
+                        if (enemy.health <= 0) {
+                            const points = enemy.isBoss ? 100 : 10;
+                            score += points;
+                            updateUI();
+                            createExplosion(enemy.x + enemy.width / 2, enemy.y + enemy.height / 2, enemy.isBoss);
+                            enemies.splice(eIndex, 1);
+                        }
+                    }
+                });
+            });
+            
+            // Portlashlarni yangilash
+            explosions = explosions.filter(explosion => {
+                return Date.now() - explosion.startTime < explosion.duration;
+            });
+            
+            // Barcha elementlarni chizish
+            drawPlayer();
+            bullets.forEach(drawBullet);
+            enemies.forEach(drawEnemy);
+            explosions.forEach(drawExplosion);
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Klaviatura hodisalari
+        document.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            if (e.key === ' ') e.preventDefault();
+        });
+
+        document.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        // Touch boshqaruvi (mobil)
+        let touchX = null;
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            touchX = e.touches[0].clientX;
+            shoot();
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (touchX !== null) {
+                const newX = e.touches[0].clientX;
+                const delta = newX - touchX;
+                player.x += delta;
+                player.x = Math.max(0, Math.min(canvas.width - player.width, player.x));
+                touchX = newX;
+            }
+        });
+
+        canvas.addEventListener('touchend', () => {
+            touchX = null;
+        });
+
+        // Boshlangich sozlash
+        createStars();
+        updateUI();
+        document.getElementById('highScore').textContent = highScore;
+    </script>
+</body>
+</html>
